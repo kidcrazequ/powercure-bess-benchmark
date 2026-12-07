@@ -67,6 +67,7 @@ python3 examples/pro_whatif_shock.py
 | Tier | Price | What You Get | Link |
 | --- | ---: | --- | --- |
 | **Free Benchmark** | **$0 / mo** | Live SHA-256 leaderboard + T-1 delayed JSON API (`DE-LU` & `AU-SA1`), zero signup | [Inspect Live Leaderboard](https://powercureapi.com) |
+| **Starter Pack (One-Time)** | **$29 one-time** | **14-day full Pro API trial key** (live D+1 + `POST /v1/whatif`) + downloadable **1-year cleaned DE-LU & AU-SA1 CSVs & 320d audit ledgers** (no auto-renewal) | [Get $29 Starter Pack](https://www.creem.io/product/prod_67HthXFzNb3mp0tGN5YcID) |
 | **Developer API** | **$149 / mo** | Pre-cutoff live `D+1` forecasts, `p10/p50/p90` bands, OOD 99% red-light alerts, 1MW/2MWh LP schedule | [Subscribe Self-Serve](https://www.creem.io/product/prod_3ccSLvj6R4iw6B1fSixF6E) |
 | **Pro BESS Desk / EMS** | **$499 / mo** | Everything in Developer + sub-second `POST /v1/whatif/{market}` outage shock engine + commercial desk license | [Subscribe Self-Serve](https://www.creem.io/product/prod_4CldoWqhZNmUXEToHA5d2s) |
 
