@@ -1,0 +1,2 @@
+{"market": "DE-LU", "delivery_day": "2026-12-09", "frozen_at_utc": "2026-12-08T08:30:09Z", "sha256_proof": "09e7c886c250e34e", "ood_alert_level": "GREEN", "proof_url": "https://api.powercureapi.com/v1/proof/DE-LU/2026-12-09", "notarized_by": "powercure-github-notary"}
+{"market": "AU-SA1", "delivery_day": "2026-12-09", "frozen_at_utc": "2026-12-08T08:30:10Z", "sha256_proof": "ef9d56f512757302", "ood_alert_level": "GREEN", "proof_url": "https://api.powercureapi.com/v1/proof/AU-SA1/2026-12-09", "notarized_by": "powercure-github-notary"}

@@ -5,7 +5,7 @@
 - **Live SHA-256 Verification Leaderboard & 15ms Sandbox**: [https://powercureapi.com](https://powercureapi.com)
 - **REST API Reference & OpenAPI 3.1 Spec**: [https://powercureapi.com/docs](https://powercureapi.com/docs) · [openapi.json](https://powercureapi.com/openapi.json)
 - **Free 7-Day Production-Schema CSVs (Zero Signup)**: [DE-LU 7d CSV (168 rows × 19 cols)](https://powercureapi.com/samples/de-lu-7d.csv) · [AU-SA1 7d CSV (336 rows × 20 cols)](https://powercureapi.com/samples/au-sa1-7d.csv) · [Combined ZIP + Verifier README (22 KB)](https://powercureapi.com/samples/PowerCure_7d_Sample_DE_AU.zip)
-- **Clickable T-1 Proof JSON Example**: [GET /v1/proof/DE-LU/2026-12-07](https://api.powercureapi.com/v1/proof/DE-LU/2026-12-07) · [GET /v1/proof/AU-SA1/2026-12-07](https://api.powercureapi.com/v1/proof/AU-SA1/2026-12-07)
+- **Clickable T-1 Proof JSON & Daily GitHub Notary**: [GET /v1/proof/DE-LU/2026-12-07](https://api.powercureapi.com/v1/proof/DE-LU/2026-12-07) · [GET /v1/proof/AU-SA1/2026-12-07](https://api.powercureapi.com/v1/proof/AU-SA1/2026-12-07) · [Daily 08:35 UTC GitHub Notary Ledger](proofs/live_pre_cutoff_ledger.jsonl)
 - **Machine-Readable LLM Index & Async Support**: [llms.txt](https://powercureapi.com/llms.txt) · `support@powercureapi.com` (zero sales calls, self-serve)
 
 ![PowerCure Live SHA-256 Verification Leaderboard & Outage What-If Sandbox](assets/leaderboard_preview.png)
@@ -29,8 +29,8 @@ All API timestamps are UTC ISO-8601 (`Z`), and all prices/PnL fields use native 
 
 | Market | Official Exchange & Clearing Mechanism | Resolution | Local Timezone | Free 7-Day Sample Columns (`2026-12-01..T-1`) |
 | --- | --- | --- | --- | --- |
-| **`DE-LU`** | EPEX SPOT Day-Ahead Auction (via Fraunhofer ISE Energy-Charts) | 24 × 1h | `Europe/Berlin` (CET/CEST) | **19 cols**: `timestamp_utc`, `timestamp_cet`, `epex_da_eur_mwh`, Hamburg/Munich 2-hub NWP, causal `pred_p10/p50/p90`, `ood_alert_level`, 85% RTE LP `charge/discharge/soc/slot_pnl`, `daily_sha256_proof` |
-| **`AU-SA1`** | AEMO NEM South Australia 30-min Regional Reference Price (no DA auction) | 48 × 30m | `AEST (UTC+10:00)` year-round | **20 cols**: `timestamp_utc`, `timestamp_aest`, `aemo_rrp_aud_mwh`, `total_demand_mw`, Adelaide/Hornsdale 2-hub NWP, causal `pred_p10/p50/p90`, `ood_alert_level`, 85% RTE LP `charge/discharge/soc/slot_pnl`, `daily_sha256_proof` |
+| **`DE-LU`** | EPEX SPOT Day-Ahead Auction (via Fraunhofer ISE Energy-Charts) | 24 × 1h | `Europe/Berlin` (CET/CEST) | **19 cols**: `timestamp_utc`, `timestamp_cet`, `epex_da_eur_mwh`, Hamburg/Munich hourly Open-Meteo NWP, causal LightGBM Quantile Regression `pred_p10/p90` (`alpha=0.10/0.90`), `ood_alert_level`, exact HiGHS MILP `charge/discharge/soc/slot_pnl` (`charge*discharge == 0`), 16-hex `daily_sha256_proof` |
+| **`AU-SA1`** | AEMO NEM South Australia 30-min Regional Reference Price (no DA auction) | 48 × 30m | `AEST (UTC+10:00)` year-round | **20 cols**: `timestamp_utc`, `timestamp_aest`, `aemo_rrp_aud_mwh`, `total_demand_mw`, Adelaide/Hornsdale hourly Open-Meteo NWP **forward-filled cleanly to 30m**, causal LightGBM Quantile Regression `pred_p10/p90`, `ood_alert_level`, exact HiGHS MILP `charge/discharge/soc/slot_pnl` (`charge*discharge == 0` even at `-323 AUD/MWh`), 16-hex `daily_sha256_proof` |
 
 ---
 
@@ -40,19 +40,14 @@ All API timestamps are UTC ISO-8601 (`Z`), and all prices/PnL fields use native 
 - **Locked Walk-Forward Benchmark**: `2026-01-15` to `2026-11-30` (`319` days DE-LU, `320` days AU-SA1), plus **daily live T-1 scoring** continuing from `2026-12-01` onward.
 - Evaluated on raw, uncapped official settlements (including 135 AU-SA1 spikes ≥ 1,000 AUD up to 20,300 AUD and 26.8% negative intervals) with archived historical NWP forecasts (no ERA5 reanalysis leakage), 100MW/200MWh BESS, 85% RTE, and realistic cycle degradation:
 
-| Market | Walk-Forward Window | Causal Baseline MAE | Causal Weather-ML MAE | MAE Gain | 100MW BESS / yr (ML) | Hindsight Oracle Capture | Losing Months |
+| Market | Walk-Forward Window | Causal Baseline MAE | Causal Weather-ML MAE | MAE Gain | 100MW MILP / yr (ML) | Hindsight MILP Oracle Capture | Losing Months |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Germany EPEX (`DE-LU`)** | `2026-01-15..2026-11-30` (319d) | 32.09 EUR | **24.95 EUR** | **-22.3%** | **8.26M EUR** | **90.1%** | **0 / 11** |
-| **Australia NEM (`AU-SA1`, 30m)** | `2026-01-15..2026-11-30` (320d) | 63.98 AUD | **51.15 AUD** | **-20.1%** | **8.32M AUD** (+660K vs base) | **44.5%** (raw uncapped) | **0 / 11** |
+| **Germany EPEX (`DE-LU`)** | `2026-01-15..2026-11-30` (319d) | 32.09 EUR | **24.95 EUR** | **-22.2%** | **8.26M EUR** | **90.4%** (of 9.14M) | **0 / 11** |
+| **Australia NEM (`AU-SA1`, 30m)** | `2026-01-15..2026-11-30` (320d) | 63.98 AUD | **51.15 AUD** | **-20.1%** | **8.31M AUD** (+640K vs 7.67M base) | **44.5%** (of 18.68M uncapped) | **0 / 11** |
 
-### Top-10 Spike Day vs. Remaining 310-Day Regime Split (100MW/200MWh, 85% RTE)
-
-| Market | Top-10 Spike Days (ML Revenue / Share) | Remaining Days (ML Revenue / Lift vs Base) | Operational Takeaway |
-| --- | --- | --- | --- |
-| **Germany EPEX (`DE-LU`)** | 0.68M EUR (**8.2%** of annual ML, 90.7% Oracle) | 7.58M EUR (**91.8%** of annual ML) | Smooth structural arbitrage — NWP weather-ML captures 90.1% of oracle |
-| **Australia NEM (`AU-SA1`)** | 3.82M AUD (**45.9%** of ML; Oracle = 9.29M / 49.7%) | 4.50M AUD (**+0.87M AUD/yr** vs 3.63M base, 47.8% Oracle) | Weather-ML dominates normal days; off-table spikes need millisecond `POST /v1/whatif` |
-
-Every day at **08:30 UTC** (`09:30 CET` / `18:30 AEST`, ahead of EPEX gate closure), tomorrow's `D+1` forecast curves are locked with a **SHA-256 digest** and published live at [https://powercureapi.com](https://powercureapi.com) before settlement. Every settled day's full forecast vector unlocks at `GET /v1/proof/<market>/<YYYY-MM-DD>`.
+- **Exact Physics Enforcement**: All BESS schedules use exact **HiGHS MILP with binary charge/discharge mutual exclusion** (`charge_mw[t] * discharge_mw[t] == 0` in every slot) so negative spot prices can never generate artificial simultaneous charge+discharge profits.
+- **Heteroscedastic Quantile Intervals**: `pred_p10` and `pred_p90` are generated via strictly causal **LightGBM Quantile Regression (`alpha=0.10 / 0.90`)** with OOD defensive widening — asymmetric and varying by hour/volatility regime rather than constant symmetric offsets.
+- **Third-Party Immutable Timestamping**: Every day at **08:35 UTC** (~2.5 hours before EPEX 12:00 CET gate closure), our public [GitHub Actions Notary Workflow](.github/workflows/notarize_daily_proof.yml) automatically fetches live D+1 16-hex SHA-256 hashes and commits them to [`proofs/live_pre_cutoff_ledger.jsonl`](proofs/live_pre_cutoff_ledger.jsonl) — giving a third-party GitHub commit timestamp that cannot be backdated. Settled records explicitly distinguish `proof_origin: "live_pre_cutoff_frozen"` (with exact `frozen_at_utc`) vs `proof_origin: "causal_walkforward_backtest"`.
 
 ---
 
@@ -76,7 +71,7 @@ df_au = pd.read_csv("https://powercureapi.com/samples/au-sa1-7d.csv")  # 336 row
 
 d = df_de[df_de["delivery_day"] == df_de["delivery_day"].max()]
 raw = ",".join(f"{x:.2f}" for x in d["pred_p50_eur_mwh"]).encode()
-assert hashlib.sha256(raw).hexdigest()[:12] == d["daily_sha256_proof"].iloc[0]
+assert hashlib.sha256(raw).hexdigest()[:16] == d["daily_sha256_proof"].iloc[0]
 ```
 
 ### 3. Inspect via `curl` & `quickstart_delayed.py`

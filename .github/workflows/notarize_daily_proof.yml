@@ -1,0 +1,87 @@
+name: Daily Pre-Cutoff SHA-256 Proof Notary
+
+on:
+  schedule:
+    # Runs daily at 08:35 UTC (5 min after 08:30 UTC forecast freeze, ~2.5h before EPEX 12:00 CET gate closure)
+    - cron: '35 8 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  notarize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch live pre-cutoff D+1 hashes and append immutable ledger
+        run: |
+          python3 - <<'PY'
+          import json
+          import urllib.request
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          req = urllib.request.Request(
+              "https://api.powercureapi.com/v1/leaderboard",
+              headers={"User-Agent": "powercure-github-notary/1.0", "Accept": "application/json"},
+          )
+          with urllib.request.urlopen(req, timeout=25) as resp:
+              data = json.loads(resp.read().decode("utf-8"))
+
+          ledger_path = Path("proofs/live_pre_cutoff_ledger.jsonl")
+          ledger_path.parent.mkdir(parents=True, exist_ok=True)
+          existing = set()
+          if ledger_path.exists():
+              for ln in ledger_path.read_text(encoding="utf-8").splitlines():
+                  if not ln.strip():
+                      continue
+                  try:
+                      rec = json.loads(ln)
+                      existing.add((rec.get("market"), rec.get("delivery_day"), rec.get("sha256_proof")))
+                  except json.JSONDecodeError:
+                      continue
+
+          added = []
+          now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          for market, m in sorted((data.get("leaderboard") or {}).items()):
+              live = m.get("live_d1_frozen_proof") or {}
+              dday = live.get("delivery_day")
+              sha = live.get("sha256_proof")
+              f_utc = live.get("frozen_at_utc")
+              if not (dday and sha):
+                  continue
+              key = (market, dday, sha)
+              if key in existing:
+                  continue
+              entry = {
+                  "market": market,
+                  "delivery_day": dday,
+                  "frozen_at_utc": f_utc,
+                  "notarized_at_utc": now_utc,
+                  "sha256_proof": sha,
+                  "ood_alert_level": live.get("ood_alert_level", "GREEN"),
+                  "proof_url": live.get("proof_url"),
+                  "notarized_by": "github-actions-daily-notary",
+              }
+              with ledger_path.open("a", encoding="utf-8") as f:
+                  f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+              added.append(f"{market}:{dday}:{sha}")
+
+          print("NOTARIZED:", ", ".join(added) if added else "NO_NEW_ENTRIES")
+          PY
+
+      - name: Commit & push immutable GitHub timestamp
+        run: |
+          git config user.name "powercure-notary[bot]"
+          git config user.email "support@powercureapi.com"
+          git add proofs/live_pre_cutoff_ledger.jsonl
+          if git diff --cached --quiet; then
+            echo "No new pre-cutoff hashes to commit."
+          else
+            DAY=$(date -u +%Y-%m-%d)
+            git commit -m "notary: pre-cutoff D+1 SHA-256 proofs (${DAY} UTC)"
+            git push
+          fi

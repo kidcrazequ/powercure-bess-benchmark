@@ -62,13 +62,16 @@ def main() -> None:
 
         assert price_col in cols and local_tz_col in cols and "timestamp_utc" in cols, f"Unexpected schema: {cols}"
         assert PowerCureClient.verify_sha256(proof["pred_p50"], api_sha), f"API proof self-check failed for {market}"
-        assert calc_sha == csv_sha == api_sha, f"Mismatch for {market}: {calc_sha} vs {csv_sha} vs {api_sha}"
+        assert len(api_sha) == 16 and calc_sha == csv_sha == api_sha, f"Mismatch for {market}: {calc_sha} vs {csv_sha} vs {api_sha}"
+        # Verify strict physical MILP mutual exclusion (zero simultaneous charge+discharge even at negative prices)
+        overlaps = sum(1 for r in rows if float(r["bess_1mw_charge_mw"]) > 0 and float(r["bess_1mw_discharge_mw"]) > 0)
+        assert overlaps == 0, f"Simultaneous charge/discharge detected on {market}: {overlaps}"
 
         print(
             f"[VERIFIED] {market} ({days[0]}..{latest_day}): {len(rows)} rows x {len(cols)} cols | "
-            f"price_col={price_col} | tz={local_tz_col} | "
-            f"MAE {proof['mae_baseline']:.2f} -> {proof['mae_ml']:.2f} | "
-            f"1MW PnL={proof['storage_pnl_1mw_local']:+.1f} | SHA-256={calc_sha}"
+            f"price_col={price_col} | tz={local_tz_col} | overlaps=0 | "
+            f"origin={proof.get('proof_origin')} | MAE {proof['mae_baseline']:.2f} -> {proof['mae_ml']:.2f} | "
+            f"1MW MILP PnL={proof['storage_pnl_1mw_local']:+.1f} | SHA-256={calc_sha}"
         )
 
     print("\n=== 3. Zero-Auth Sub-20ms Outage What-If Sandbox (AU-SA1, 100MW/200MWh 85% RTE) ===")
