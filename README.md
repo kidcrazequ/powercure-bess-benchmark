@@ -3,7 +3,8 @@
 **Verifiable, 100% causal day-ahead electricity spot price forecasts, OOD extreme-weather risk alerts, and battery energy storage (BESS) arbitrage signals for Europe (`EPEX DE-LU`) and Australia (`AEMO NEM SA1`).**
 
 - **Live SHA-256 Verification Leaderboard**: [https://powercureapi.com](https://powercureapi.com)
-- **Public REST API (No Signup for Leaderboard / Delayed T-1)**: `https://api.powercureapi.com`
+- **Free 7-Day Cleaned Sample CSVs (Zero Signup)**: [DE-LU 7d CSV](https://powercureapi.com/samples/de-lu-7d.csv) · [AU-SA1 7d 30-min CSV](https://powercureapi.com/samples/au-sa1-7d.csv) · [Combined ZIP (6 KB)](https://powercureapi.com/samples/PowerCure_7d_Sample_DE_AU.zip)
+- **Public REST API & LLM Index**: `https://api.powercureapi.com` · [llms.txt](https://powercureapi.com/llms.txt)
 - **Async Technical Support**: `support@powercureapi.com` (zero sales calls, self-serve)
 
 ![PowerCure Live SHA-256 Verification Leaderboard](assets/leaderboard_preview.png)
@@ -30,7 +31,30 @@ Evaluated on raw, uncapped official settlements (**Fraunhofer ISE** for Germany 
 | **Germany EPEX (`DE-LU`)** | `2026-01-15..2026-11-30` (319d) | 32.09 EUR | **24.95 EUR** | **-22.3%** | **8.26M EUR** | **90.1%** | **0 / 11** |
 | **Australia NEM (`AU-SA1`, 30m)** | `2026-01-15..2026-11-30` (320d) | 63.98 AUD | **51.15 AUD** | **-20.1%** | **8.32M AUD** (+660K vs base) | **44.5%** (raw uncapped) | **0 / 11** |
 
+### Top-10 Spike Day vs. Remaining 310-Day Regime Split (100MW/200MWh, 85% RTE)
+
+| Market | Top-10 Spike Days (ML Revenue / Share) | Remaining Days (ML Revenue / Lift vs Base) | Operational Takeaway |
+| --- | --- | --- | --- |
+| **Germany EPEX (`DE-LU`)** | 0.68M EUR (**8.2%** of annual ML, 90.7% Oracle) | 7.58M EUR (**91.8%** of annual ML) | Smooth structural arbitrage — NWP weather-ML captures 90.1% of oracle |
+| **Australia NEM (`AU-SA1`)** | 3.82M AUD (**45.9%** of ML; Oracle = 9.29M / 49.7%) | 4.50M AUD (**+0.87M AUD/yr** vs 3.63M base, 47.8% Oracle) | Weather-ML dominates normal days; off-table spikes need millisecond `POST /v1/whatif` |
+
 Every day at **08:30 UTC** (ahead of the EPEX DE-LU day-ahead auction cutoff), tomorrow's `D+1` forecast curves are locked with a **SHA-256 digest** and published live at [https://powercureapi.com](https://powercureapi.com) before settlement.
+
+---
+
+## Free 7-Day Cleaned Sample CSVs (Test in `pandas` in 5 Seconds)
+
+Inspect exact timestamps, negative prices, and regional demand columns with zero signup before grabbing the full 1-year `$29` bundle:
+
+```python
+import pandas as pd
+
+# Germany EPEX DE-LU (7 days, 168 hourly rows)
+de = pd.read_csv("https://powercureapi.com/samples/de-lu-7d.csv")
+
+# Australia AEMO NEM SA1 (7 days, 336 30-min rows + regional demand_mw)
+au = pd.read_csv("https://powercureapi.com/samples/au-sa1-7d.csv")
+```
 
 ---
 
