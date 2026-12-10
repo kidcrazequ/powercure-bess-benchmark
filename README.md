@@ -1,11 +1,12 @@
-# PowerCure BESS Benchmark, Verifier & Python SDK
+# PowerCure BESS Benchmark, Negative-Price HiGHS MILP Optimizer & Python SDK
 
-**Verifiable, 100% causal day-ahead electricity spot price forecasts, clickable SHA-256 pre-cutoff proofs, OOD extreme-weather risk alerts, and battery energy storage (BESS) LP arbitrage signals for Europe (`EPEX DE-LU`) and Australia (`AEMO NEM SA1`).**
+**Open-source MIT benchmark, exact HiGHS MILP battery arbitrage solver (`charge * discharge == 0` under negative prices), causal day-ahead electricity spot price forecasts (`EPEX SPOT DE-LU` & `AEMO NEM SA1`), Open-Meteo NWP alignment, LightGBM quantile intervals (`p10/p50/p90`), and tamper-proof SHA-256 pre-cutoff verifier.**
 
 - **Live SHA-256 Verification Leaderboard & 15ms Sandbox**: [https://powercureapi.com](https://powercureapi.com)
 - **REST API Reference & OpenAPI 3.1 Spec**: [https://powercureapi.com/docs](https://powercureapi.com/docs) · [openapi.json](https://powercureapi.com/openapi.json)
 - **Free 7-Day Production-Schema CSVs (Zero Signup)**: [DE-LU 7d CSV (168 rows × 19 cols)](https://powercureapi.com/samples/de-lu-7d.csv) · [AU-SA1 7d CSV (336 rows × 20 cols)](https://powercureapi.com/samples/au-sa1-7d.csv) · [Combined ZIP + Verifier README (22 KB)](https://powercureapi.com/samples/PowerCure_7d_Sample_DE_AU.zip)
-- **Clickable T-1 Proof JSON & Daily GitHub Notary**: [GET /v1/proof/DE-LU/2026-12-07](https://api.powercureapi.com/v1/proof/DE-LU/2026-12-07) · [GET /v1/proof/AU-SA1/2026-12-07](https://api.powercureapi.com/v1/proof/AU-SA1/2026-12-07) · [Daily 08:35 UTC GitHub Notary Ledger](proofs/live_pre_cutoff_ledger.jsonl)
+- **Clickable T-1 Proof JSON & Daily GitHub Notary**: [GET /v1/proof/DE-LU/2026-12-09](https://api.powercureapi.com/v1/proof/DE-LU/2026-12-09) · [GET /v1/proof/AU-SA1/2026-12-09](https://api.powercureapi.com/v1/proof/AU-SA1/2026-12-09) · [Daily 08:35 UTC GitHub Notary Ledger](proofs/live_pre_cutoff_ledger.jsonl)
+- **Standalone Negative-Price BESS MILP Fix (NumPy + SciPy HiGHS)**: [`examples/bess_milp_negative_price_fix.py`](examples/bess_milp_negative_price_fix.py)
 - **Machine-Readable LLM Index & Async Support**: [llms.txt](https://powercureapi.com/llms.txt) · `support@powercureapi.com` (zero sales calls, self-serve)
 
 ![PowerCure Live SHA-256 Verification Leaderboard & Outage What-If Sandbox](assets/leaderboard_preview.png)
@@ -44,8 +45,9 @@ All API timestamps are UTC ISO-8601 (`Z`), and all prices/PnL fields use native 
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Germany EPEX (`DE-LU`)** | `2026-01-15..2026-11-30` (319d) | 32.09 EUR | **24.95 EUR** | **-22.2%** | **8.26M EUR** | **90.4%** (of 9.14M) | **0 / 11** |
 | **Australia NEM (`AU-SA1`, 30m)** | `2026-01-15..2026-11-30` (320d) | 63.98 AUD | **51.15 AUD** | **-20.1%** | **8.31M AUD** (+640K vs 7.67M base) | **44.5%** (of 18.68M uncapped) | **0 / 11** |
+| **Live Rolling T-1 (`DE-LU` / `AU-SA1`)** | `2026-12-01..2026-12-09` (9d) | — | **22.20 EUR** / **43.15 AUD** | Live T-1 | **0 simultaneous charge/discharge slots** | Clickable `/v1/proof` + GitHub Notary | Ongoing |
 
-- **Exact Physics Enforcement**: All BESS schedules use exact **HiGHS MILP with binary charge/discharge mutual exclusion** (`charge_mw[t] * discharge_mw[t] == 0` in every slot) so negative spot prices can never generate artificial simultaneous charge+discharge profits.
+- **Exact Physics Enforcement (Negative-Price MILP Fix)**: Naive continuous LP solvers exploit deep negative spot prices (e.g., `-323.42 AUD/MWh` in AEMO SA1) by charging and discharging simultaneously to burn round-trip efficiency losses for artificial profit. All PowerCure schedules use exact **SciPy HiGHS MILP with binary charge/discharge mutual exclusion** (`charge_mw[t] * discharge_mw[t] == 0` in every slot) — see standalone runnable reference [`examples/bess_milp_negative_price_fix.py`](examples/bess_milp_negative_price_fix.py) (~9 ms per day).
 - **Heteroscedastic Quantile Intervals**: `pred_p10` and `pred_p90` are generated via strictly causal **LightGBM Quantile Regression (`alpha=0.10 / 0.90`)** with OOD defensive widening — asymmetric and varying by hour/volatility regime rather than constant symmetric offsets.
 - **Third-Party Immutable Timestamping**: Every day at **08:35 UTC** (~2.5 hours before EPEX 12:00 CET gate closure), our public [GitHub Actions Notary Workflow](.github/workflows/notarize_daily_proof.yml) automatically fetches live D+1 16-hex SHA-256 hashes and commits them to [`proofs/live_pre_cutoff_ledger.jsonl`](proofs/live_pre_cutoff_ledger.jsonl) — giving a third-party GitHub commit timestamp that cannot be backdated. Settled records explicitly distinguish `proof_origin: "live_pre_cutoff_frozen"` (with exact `frozen_at_utc`) vs `proof_origin: "causal_walkforward_backtest"`.
 
@@ -74,12 +76,15 @@ raw = ",".join(f"{x:.2f}" for x in d["pred_p50_eur_mwh"]).encode()
 assert hashlib.sha256(raw).hexdigest()[:16] == d["daily_sha256_proof"].iloc[0]
 ```
 
-### 3. Inspect via `curl` & `quickstart_delayed.py`
+### 3. Inspect via `curl`, `quickstart_delayed.py` & Negative-Price MILP Reference
 ```bash
-# Public clickable proof record (pred_p10/p50/p90 + actual clearing + canonical SHA-256 spec)
-curl https://api.powercureapi.com/v1/proof/DE-LU/2026-12-07
+# Run standalone 9ms HiGHS MILP negative-price mutual-exclusion fix (-323 AUD/MWh test)
+python3 examples/bess_milp_negative_price_fix.py
 
-# Free T-1 delayed forecast + 1MW/2MWh LP dispatch schedule
+# Public clickable proof record (pred_p10/p50/p90 + actual clearing + canonical SHA-256 spec)
+curl https://api.powercureapi.com/v1/proof/DE-LU/2026-12-09
+
+# Free T-1 delayed forecast + 1MW/2MWh MILP dispatch schedule
 curl https://api.powercureapi.com/v1/forecast/AU-SA1
 
 # Run full zero-auth Python client quickstart
