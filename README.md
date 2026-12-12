@@ -43,8 +43,8 @@ All API timestamps are UTC ISO-8601 (`Z`), and all prices/PnL fields use native 
 
 | Market | Walk-Forward Window | Causal Baseline MAE | Causal Weather-ML MAE | MAE Gain | 100MW MILP / yr (ML) | Hindsight MILP Oracle Capture | Losing Months |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Germany EPEX (`DE-LU`)** | `2026-01-15..2026-11-30` (319d) | 32.09 EUR | **24.95 EUR** | **-22.2%** | **8.26M EUR** | **90.4%** (of 9.14M) | **0 / 11** |
-| **Australia NEM (`AU-SA1`, 30m)** | `2026-01-15..2026-11-30` (320d) | 63.98 AUD | **51.15 AUD** | **-20.1%** | **8.31M AUD** (+640K vs 7.67M base) | **44.5%** (of 18.68M uncapped) | **0 / 11** |
+| **Australia NEM (`AU-SA1`, 30m)** | `2026-01-15..2026-11-30` (320d) | 63.98 AUD | **51.15 AUD** | **-20.1%** | **8.31M AUD** (**+641.7K / +8.37%** vs 7.67M base) | **44.5%** (of 18.68M uncapped) | **0 / 11** (base: 1/11) |
+| **Germany EPEX (`DE-LU`, 1h)** | `2026-01-15..2026-11-30` (319d) | 32.09 EUR | **24.95 EUR** | **-22.2%** | **8.26M EUR** (+4.0K / +0.049% vs 8.255M base) | **90.4%** (of 9.14M) | **0 / 11** (loss days 7→4) |
 | **Live Rolling T-1 (`DE-LU` / `AU-SA1`)** | `2026-12-01..2026-12-09` (9d) | — | **22.20 EUR** / **43.15 AUD** | Live T-1 | **0 simultaneous charge/discharge slots** | Clickable `/v1/proof` + GitHub Notary | Ongoing |
 
 - **Exact Physics Enforcement (Negative-Price MILP Fix)**: Naive continuous LP solvers exploit deep negative spot prices (e.g., `-323.42 AUD/MWh` in AEMO SA1) by charging and discharging simultaneously to burn round-trip efficiency losses for artificial profit. All PowerCure schedules use exact **SciPy HiGHS MILP with binary charge/discharge mutual exclusion** (`charge_mw[t] * discharge_mw[t] == 0` in every slot) — see standalone runnable reference [`examples/bess_milp_negative_price_fix.py`](examples/bess_milp_negative_price_fix.py) (~9 ms per day).
